@@ -5,13 +5,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-  --primary: #7C3AED;
+  --primary: #ed3a3a;
   --primary-light: #EDE9FE;
   --secondary: #DB2777;
 
   --bg: #F9FAFB;
   --white: #FFFFFF;
-  --surface: #FFFFFF;
+  --surface: #a4a4a49a;
   --border: #E5E7EB;
 
   --text: #111827;

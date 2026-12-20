@@ -1,0 +1,11 @@
+{
+  "name": "Gearnexus-backend",
+  "version": "1.0.0",
+  "description": "Backend API + SQL Server cho hệ sinh thái GearNexus",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "seed:users": "node src/seed-users.js"
+  }
+}
