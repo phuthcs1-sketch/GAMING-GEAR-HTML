@@ -273,38 +273,43 @@
 </div>
 
 <script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script src="js/data.js"></script>
 <script src="js/cart.js"></script>
 <script src="js/auth.js"></script>
 <script>
-  if (isLoggedIn()) window.location.href = 'index.html';
+  document.addEventListener('DOMContentLoaded', async () => {
+    await ensureAppReady();
+    if (isLoggedIn()) window.location.href = 'index.html';
+  });
 
   const form = document.getElementById('register-form');
-
-  // ---- Đánh giá độ mạnh mật khẩu ----
   const passwordInput = document.getElementById('password');
-  const strengthWrap  = document.getElementById('strength-wrap');
-  const strengthFill  = document.getElementById('strength-fill');
-  const strengthText  = document.getElementById('strength-text');
+  const strengthWrap = document.getElementById('strength-wrap');
+  const strengthFill = document.getElementById('strength-fill');
+  const strengthText = document.getElementById('strength-text');
 
   passwordInput.addEventListener('input', () => {
     const val = passwordInput.value;
-    if (!val) { strengthWrap.classList.remove('visible'); return; }
+    if (!val) {
+      strengthWrap.classList.remove('visible');
+      return;
+    }
     strengthWrap.classList.add('visible');
 
     let score = 0;
-    if (val.length >= 6)  score++;
+    if (val.length >= 6) score++;
     if (val.length >= 10) score++;
     if (/[A-Z]/.test(val)) score++;
     if (/[0-9]/.test(val)) score++;
     if (/[^A-Za-z0-9]/.test(val)) score++;
 
     const levels = [
-      { label: 'Rất yếu',  color: '#DC2626', width: '20%' },
-      { label: 'Yếu',      color: '#EA580C', width: '40%' },
+      { label: 'Rất yếu', color: '#DC2626', width: '20%' },
+      { label: 'Yếu', color: '#EA580C', width: '40%' },
       { label: 'Trung bình', color: '#D97706', width: '60%' },
-      { label: 'Tốt',      color: '#16A34A', width: '80%' },
-      { label: 'Rất mạnh',  color: '#15803D', width: '100%' },
+      { label: 'Tốt', color: '#16A34A', width: '80%' },
+      { label: 'Rất mạnh', color: '#15803D', width: '100%' },
     ];
     const lvl = levels[Math.min(score - 1, 4)] || levels[0];
     strengthFill.style.width = lvl.width;
@@ -313,15 +318,14 @@
     strengthText.style.color = lvl.color;
   });
 
-  // ---- Trợ giúp xử lý form ----
   function showError(id, inputId) {
     document.getElementById(id).classList.add('visible');
     if (inputId) document.getElementById(inputId).classList.add('error');
   }
 
   function clearErrors() {
-    document.querySelectorAll('.form-error').forEach(el => el.classList.remove('visible'));
-    document.querySelectorAll('.form-input').forEach(el => el.classList.remove('error'));
+    document.querySelectorAll('.form-error').forEach((el) => el.classList.remove('visible'));
+    document.querySelectorAll('.form-input').forEach((el) => el.classList.remove('error'));
     document.getElementById('register-error').classList.remove('visible');
     document.getElementById('register-success').classList.remove('visible');
   }
@@ -330,50 +334,50 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
   }
 
-  // ---- Xử lý gửi biểu mẫu ----
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearErrors();
 
     const firstName = document.getElementById('first-name').value.trim();
-    const lastName  = document.getElementById('last-name').value.trim();
-    const email     = document.getElementById('email').value.trim();
-    const password  = document.getElementById('password').value;
-    const confirm   = document.getElementById('confirm-password').value;
-    const terms     = document.getElementById('terms').checked;
+    const lastName = document.getElementById('last-name').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const password = document.getElementById('password').value;
+    const confirm = document.getElementById('confirm-password').value;
+    const terms = document.getElementById('terms').checked;
+    const minLen = CONFIG.auth.minPasswordLength || 6;
 
     let valid = true;
-
     if (!firstName) { showError('first-name-error', 'first-name'); valid = false; }
-    if (!lastName)  { showError('last-name-error',  'last-name');  valid = false; }
+    if (!lastName) { showError('last-name-error', 'last-name'); valid = false; }
     if (!isValidEmail(email)) { showError('email-error', 'email'); valid = false; }
-    if (password.length < 6) { showError('password-error', 'password'); valid = false; }
+    if (password.length < minLen) { showError('password-error', 'password'); valid = false; }
     if (password !== confirm) { showError('confirm-error', 'confirm-password'); valid = false; }
     if (!terms) { showError('terms-error', null); valid = false; }
-
     if (!valid) return;
 
-    // Kiểm tra trùng lặp email đối với cơ sở dữ liệu hệ thống GearNexus
-    const existing = JSON.parse(localStorage.getItem('gearnexus_registered') || '[]');
-    const demoUsers = [{ email: 'demo@gearnexus.com' }];
-    if ([...demoUsers, ...existing].some(u => u.email === email)) {
+    const btn = document.getElementById('register-btn');
+    btn.disabled = true;
+    btn.textContent = 'Đang khởi tạo...';
+
+    try {
+      await apiFetch('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ firstName, lastName, email, phone, password }),
+      });
+
+      document.getElementById('register-success').classList.add('visible');
+      setTimeout(() => {
+        window.location.href = 'login.html';
+      }, 1200);
+    } catch (err) {
       const errEl = document.getElementById('register-error');
-      errEl.textContent = 'Mã định danh email này đã được kích hoạt trên hệ thống.';
+      errEl.textContent = err.message || 'Không thể đăng ký tài khoản.';
       errEl.classList.add('visible');
-      document.getElementById('email').classList.add('error');
-      return;
+      if (err.status === 409) document.getElementById('email').classList.add('error');
+      btn.disabled = false;
+      btn.textContent = 'Kích hoạt tài khoản';
     }
-
-    // Lưu thông tin tài khoản người dùng mới
-    const newUser = { name: `${firstName} ${lastName}`, email, password, phone: document.getElementById('phone').value.trim() };
-    existing.push(newUser);
-    localStorage.setItem('gearnexus_registered', JSON.stringify(existing));
-
-    // Hiển thị thông báo thành công và chuyển hướng
-    document.getElementById('register-success').classList.add('visible');
-    document.getElementById('register-btn').disabled = true;
-
-    setTimeout(() => { window.location.href = 'login.html'; }, 1400);
   });
 </script>
 </body>

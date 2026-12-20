@@ -98,6 +98,31 @@
       .product-layout { grid-template-columns: 1fr; gap: 28px; }
       .product-title { font-size: 1.4rem; }
     }
+    .reviews-list { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .review-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+    }
+    .review-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .review-date { font-size: 0.78rem; color: var(--text-light); margin-top: 2px; }
+    .review-comment { font-size: 0.9rem; color: var(--text-muted); margin-top: 8px; line-height: 1.6; }
+    .review-form {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .form-group { margin-bottom: 12px; }
+    .form-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+    .form-input {
+      width: 100%; padding: 9px 12px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      color: var(--text); font-size: 0.88rem; font-family: var(--font);
+    }
+    .form-input:focus { border-color: var(--primary); background: var(--white); }
   </style>
 </head>
 <body>
@@ -161,6 +186,7 @@
 </footer>
 
 <script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script src="js/data.js"></script>
 <script src="js/cart.js"></script>
 <script src="js/auth.js"></script>

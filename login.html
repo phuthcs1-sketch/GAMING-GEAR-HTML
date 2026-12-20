@@ -263,33 +263,32 @@
 </div>
 
 <script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script src="js/data.js"></script>
 <script src="js/cart.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/main.js"></script>
 <script>
-  // Chuyển hướng nếu người dùng đã đăng nhập từ trước
-  if (isLoggedIn()) window.location.href = 'index.html';
-
-  // Cơ sở dữ liệu người dùng giả lập — lấy tài khoản demo từ tệp CONFIG
-  const MOCK_USERS = [
-    { email: CONFIG.auth.demoEmail, password: CONFIG.auth.demoPassword, name: CONFIG.auth.demoName }
-  ];
-
-  // Cập nhật thông tin tài khoản demo hiển thị trên giao diện từ dữ liệu CONFIG
   const hint = document.getElementById('demo-hint');
   if (hint) {
-    hint.innerHTML = `💡 <strong>Hệ thống Demo:</strong> Sử dụng tài khoản email <code>${CONFIG.auth.demoEmail}</code> và mật khẩu <code>${CONFIG.auth.demoPassword}</code>`;
+    hint.innerHTML = `💡 <strong>Hệ thống Demo:</strong> Sử dụng tài khoản email <code>${escapeHtml(CONFIG.auth.demoEmail)}</code> và mật khẩu <code>${escapeHtml(CONFIG.auth.demoPassword)}</code>`;
   }
 
-  const form          = document.getElementById('login-form');
-  const emailInput    = document.getElementById('email');
+  document.addEventListener('DOMContentLoaded', async () => {
+    await ensureAppReady();
+    if (isLoggedIn()) window.location.href = 'index.html';
+  });
+
+  const form = document.getElementById('login-form');
+  const emailInput = document.getElementById('email');
   const passwordInput = document.getElementById('password');
+  const loginBtn = document.getElementById('login-btn');
+  const loginErrorEl = document.getElementById('login-error');
 
   function clearErrors() {
     document.getElementById('email-error').classList.remove('visible');
     document.getElementById('password-error').classList.remove('visible');
-    document.getElementById('login-error').classList.remove('visible');
+    loginErrorEl.classList.remove('visible');
     emailInput.classList.remove('error');
     passwordInput.classList.remove('error');
   }
@@ -298,12 +297,13 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
   }
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearErrors();
 
-    const email    = emailInput.value.trim();
+    const email = emailInput.value.trim();
     const password = passwordInput.value;
+    const rememberMe = document.getElementById('remember-me').checked;
     let valid = true;
 
     if (!validateEmail(email)) {
@@ -311,29 +311,36 @@
       emailInput.classList.add('error');
       valid = false;
     }
-
     if (!password) {
       document.getElementById('password-error').classList.add('visible');
       passwordInput.classList.add('error');
       valid = false;
     }
-
     if (!valid) return;
 
-    // Kiểm tra thông tin trong danh sách tài khoản demo mặc định + tài khoản đã đăng ký lưu ở localStorage
-    const registered = JSON.parse(localStorage.getItem('gearnexus_registered') || '[]');
-    const allUsers   = [...MOCK_USERS, ...registered];
-    const user       = allUsers.find(u => u.email === email && u.password === password);
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Đang xác thực...';
 
-    if (!user) {
-      document.getElementById('login-error').classList.add('visible');
-      return;
+    try {
+      const data = await apiFetch('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, rememberMe }),
+      });
+
+      setToken(data.token);
+      saveUser(data.user);
+      await syncGuestCartToServer();
+
+      showToast(`⚡ Sẵn sàng tham chiến! Chào mừng trở lại, ${data.user.name}!`, 'success');
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 600);
+    } catch (err) {
+      loginErrorEl.textContent = err.message || 'Tài khoản hoặc mật khẩu không chính xác.';
+      loginErrorEl.classList.add('visible');
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'Khởi động hệ thống';
     }
-
-    // Lưu phiên hoạt động của người dùng và tiến hành chuyển hướng về trang chủ
-    saveUser({ name: user.name, email: user.email });
-    showToast(`⚡ Sẵn sàng tham chiến! Chào mừng trở lại, ${user.name}!`, 'success');
-    setTimeout(() => { window.location.href = 'index.html'; }, 800);
   });
 </script>
 </body>

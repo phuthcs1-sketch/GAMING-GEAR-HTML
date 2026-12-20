@@ -383,42 +383,56 @@
 </footer>
 
 <script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script src="js/data.js"></script>
 <script src="js/cart.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/main.js"></script>
 <script>
-  // 1. Tự động đếm số lượng sản phẩm theo từng danh mục gear
-  const counts = {};
-  if (typeof PRODUCTS !== 'undefined') {
-    PRODUCTS.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
-  }
+  document.addEventListener('DOMContentLoaded', async () => {
+    await ensureAppReady();
 
-  // 2. Render danh mục động (ĐÃ SỬA CLASS CHO KHỚP VỚI CSS: cat-emoji, cat-name, cat-count)
-  if (typeof CONFIG !== 'undefined' && CONFIG.categories) {
     const categoriesGrid = document.getElementById('categories-grid');
-    if (categoriesGrid) {
-      categoriesGrid.innerHTML = CONFIG.categories.map(cat => `
-        <a href="shop.html?cat=${cat.name}" class="category-card reveal">
-          <div class="cat-emoji">${cat.emoji}</div>
-          <h3 class="cat-name">${cat.name}</h3>
-          <span class="cat-count">${counts[cat.name] || 0} thiết bị</span>
-        </a>
-      `).join('');
-    }
-  }
-
-  // 3. BỔ SUNG: Render sản phẩm nổi bật vào #featured-grid trên Trang chủ
-  if (typeof PRODUCTS !== 'undefined' && typeof renderProductCard === 'function') {
     const featuredGrid = document.getElementById('featured-grid');
-    if (featuredGrid) {
-      // Lấy ra 4 sản phẩm đầu tiên từ file dữ liệu để làm hàng nổi bật
-      const featuredProducts = PRODUCTS.slice(0, 4); 
-      
-      // Sử dụng lại hàm renderProductCard đã viết ở file main.js để bơm HTML vào
-      featuredGrid.innerHTML = featuredProducts.map(renderProductCard).join('');
+
+    try {
+      const [catRes, featRes] = await Promise.all([
+        apiFetch('/products/meta/categories'),
+        apiFetch('/products?featured=true&limit=4'),
+      ]);
+
+      if (categoriesGrid && Array.isArray(catRes.categories)) {
+        categoriesGrid.innerHTML = catRes.categories
+          .map(
+            (cat) => `
+            <a href="shop.html?cat=${encodeURIComponent(cat.slug)}" class="category-card reveal">
+              <div class="cat-emoji">${escapeHtml(cat.emoji)}</div>
+              <h3 class="cat-name">${escapeHtml(cat.name)}</h3>
+              <span class="cat-count">${cat.productCount} thiết bị</span>
+            </a>
+          `
+          )
+          .join('');
+      }
+
+      if (featuredGrid && Array.isArray(featRes.items)) {
+        cacheProducts(featRes.items);
+        featuredGrid.innerHTML = featRes.items.map(renderProductCard).join('');
+      }
+
+      setTimeout(initScrollReveal, 50);
+    } catch (err) {
+      if (featuredGrid) {
+        featuredGrid.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1; padding:32px 16px;">
+            <div class="empty-state-icon">⚠️</div>
+            <h3>Chưa kết nối được API</h3>
+            <p>${escapeHtml(err.message)}</p>
+          </div>
+        `;
+      }
     }
-  }
+  });
 </script>
 </body>
 </html>

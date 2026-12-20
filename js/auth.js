@@ -1,39 +1,69 @@
 // =========================================
-// GEARNEXUS — Auth Engine (mock, localStorage)
-// Cổng xác thực tài khoản và quản lý phiên cấu hình GearNexus
+// GEARNEXUS — Auth Engine (JWT + API)
 // =========================================
 
 const AUTH_KEY = 'gearnexus_user';
 
-// ---- Auth helpers ----
 function getUser() {
-  try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || null; }
-  catch { return null; }
+  try {
+    return JSON.parse(localStorage.getItem(AUTH_KEY)) || null;
+  } catch {
+    return null;
+  }
 }
 
 function saveUser(user) {
-  localStorage.setItem(AUTH_KEY, JSON.stringify(user));
-}
-
-function logout() {
-  localStorage.removeItem(AUTH_KEY);
-  window.location.href = 'index.html';
+  if (user) localStorage.setItem(AUTH_KEY, JSON.stringify(user));
+  else localStorage.removeItem(AUTH_KEY);
 }
 
 function isLoggedIn() {
-  return getUser() !== null;
+  return Boolean(getToken() && getUser());
 }
 
-// ---- Cập nhật khu vực tài khoản trên thanh Navbar ----
+async function refreshAuthSession() {
+  if (!getToken()) {
+    saveUser(null);
+    updateAuthNav();
+    return null;
+  }
+  try {
+    const data = await apiFetch('/auth/me');
+    saveUser(data.user);
+    updateAuthNav();
+    return data.user;
+  } catch {
+    setToken(null);
+    saveUser(null);
+    updateAuthNav();
+    return null;
+  }
+}
+
+async function logout() {
+  try {
+    if (getToken()) {
+      await apiFetch('/auth/logout', { method: 'POST' });
+    }
+  } catch {
+    // Bỏ qua lỗi mạng khi đăng xuất
+  }
+  setToken(null);
+  saveUser(null);
+  if (typeof setActivePromo === 'function') setActivePromo(null);
+  if (typeof resetClientSessionCache === 'function') resetClientSessionCache();
+  window.location.href = 'index.html';
+}
+
 function updateAuthNav() {
-  const user = getUser();
+  const user = isLoggedIn() ? getUser() : null;
   const authArea = document.getElementById('auth-nav');
   if (!authArea) return;
 
   if (user) {
     authArea.innerHTML = `
       <div class="nav-user-wrap">
-        <span class="nav-user-name">🎮 ${user.name}</span>
+        <span class="nav-user-name">🎮 ${escapeHtml(user.name)}</span>
         <button class="btn btn-ghost btn-sm" onclick="logout()">Đăng xuất</button>
       </div>
     `;
